@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "纯净本地音乐播放器"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "纯净本地音乐播放器"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "纯净音乐"
+    }
+  ]
+}

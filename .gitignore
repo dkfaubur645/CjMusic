@@ -1,0 +1,23 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+/.appanalyzer
+/.cache
+
+# 本地签名材料与证书（严禁提交）
+*.p7b
+*.p12
+*.cer
+*.csr
+*.keystore
+*.jks
+/上架资料
+/screens

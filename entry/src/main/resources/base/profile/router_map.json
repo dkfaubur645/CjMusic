@@ -1,0 +1,24 @@
+{
+  "routerMap": [
+    {
+      "name": "nowPlaying",
+      "buildFunction": "nowPlayingBuilder",
+      "pageSourceFile": "src/main/ets/pages/NowPlaying.ets"
+    },
+    {
+      "name": "songGroup",
+      "buildFunction": "songGroupBuilder",
+      "pageSourceFile": "src/main/ets/pages/SongGroupPage.ets"
+    },
+    {
+      "name": "settings",
+      "buildFunction": "settingsBuilder",
+      "pageSourceFile": "src/main/ets/pages/SettingsPage.ets"
+    },
+    {
+      "name": "onlineSearch",
+      "buildFunction": "onlineSearchBuilder",
+      "pageSourceFile": "src/main/ets/pages/OnlineSearchPage.ets"
+    }
+  ]
+}
