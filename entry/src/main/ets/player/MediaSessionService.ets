@@ -22,6 +22,7 @@ export class MediaSessionService {
   private receiver: SessionCommandReceiver | null = null;
   private context: common.UIAbilityContext | null = null;
   private running: boolean = false;
+  private opening: Promise<AVSessionManager.AVSession | null> | null = null;
 
   init(context: common.UIAbilityContext, receiver: SessionCommandReceiver): void {
     this.context = context;
@@ -32,6 +33,15 @@ export class MediaSessionService {
     if (this.session !== null) {
       return this.session;
     }
+    if (this.opening === null) {
+      this.opening = this.createSession();
+    }
+    const session = await this.opening;
+    this.opening = null;
+    return session;
+  }
+
+  private async createSession(): Promise<AVSessionManager.AVSession | null> {
     const context = this.context;
     if (context === null) {
       return null;
@@ -69,7 +79,7 @@ export class MediaSessionService {
       return;
     }
     const metadata: AVSessionManager.AVMetadata = {
-      assetId: `${song.id}`,
+      assetId: song.onlineMid || `${song.id}`,
       title: song.title,
       artist: song.artist,
       album: song.album,
@@ -108,6 +118,15 @@ export class MediaSessionService {
     } catch (error) {
       const err = error as BusinessError;
       AppLog.warn(`set playback state failed, code ${err.code}`);
+    }
+  }
+
+  async clear(): Promise<void> {
+    await this.stopBackground();
+    const session = this.session;
+    this.session = null;
+    if (session !== null) {
+      await session.destroy();
     }
   }
 

@@ -111,6 +111,10 @@ export class OnlineSource {
   private static readonly RESOLVE_CACHE_MAX: number = 32;
   private static resolveCache: Map<string, ResolveCacheEntry> = new Map<string, ResolveCacheEntry>();
 
+  static clearCache(): void {
+    OnlineSource.resolveCache.clear();
+  }
+
   private static getCachedUrl(cacheKey: string): string {
     const cached = OnlineSource.resolveCache.get(cacheKey);
     if (cached === undefined) {
@@ -242,7 +246,7 @@ export class OnlineSource {
       result.error = '未配置音源地址';
       return result;
     }
-    const cacheKey = `${songMid}|${quality}`;
+    const cacheKey = `${apiUrl}|${songMid}|${quality}`;
     const cachedUrl = OnlineSource.getCachedUrl(cacheKey);
     if (cachedUrl !== '') {
       result.url = cachedUrl;
@@ -272,7 +276,7 @@ export class OnlineSource {
         AppLog.warn(`resolve url http ${resp.responseCode}`);
         return result;
       }
-      const text = typeof resp.result === 'string' ? resp.result : '';
+      const text = typeof resp.result === 'string' ? resp.result.trim() : '';
       if (text.startsWith('http://') || text.startsWith('https://')) {
         OnlineSource.putCachedUrl(cacheKey, text);
         result.url = text;

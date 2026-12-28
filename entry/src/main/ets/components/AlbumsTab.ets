@@ -1,4 +1,4 @@
-﻿import { AlbumInfo } from '../model/Song';
+import { AlbumInfo } from '../model/Song';
 import { Theme } from '../common/Theme';
 import { libraryViewModel } from '../viewmodel/LibraryViewModel';
 import { GroupParam, NavArgs } from '../viewmodel/NavArgs';
@@ -109,6 +109,7 @@ export struct AlbumsTab {
         .width('100%')
         .scrollBar(BarState.Off)
         .cachedCount(6)
+        .contentEndOffset(158)
         .edgeEffect(EdgeEffect.Spring)
         .divider({
           strokeWidth: 1,

@@ -1,3 +1,5 @@
+import { AppSettings } from '../model/AppSettings';
+import { LaunchIntro } from '../components/LaunchIntro';
 import { uiMaterial } from '@kit.ArkUI';
 import { Theme } from '../common/Theme';
 import { libraryViewModel } from '../viewmodel/LibraryViewModel';
@@ -11,24 +13,44 @@ import { FoldersTab } from '../components/FoldersTab';
 import { MineTab } from '../components/MineTab';
 import { MiniPlayer } from '../components/MiniPlayer';
 
+let firstLaunch: boolean = true;
+
 @Entry
 @ComponentV2
 struct Index {
   @Local pathStack: NavPathStack = new NavPathStack();
+  @Local intro: boolean = firstLaunch;
   @Local activeTab: number = 0;
   private tabMaterial: uiMaterial.ImmersiveMaterial =
     new uiMaterial.ImmersiveMaterial({ style: uiMaterial.ImmersiveStyle.THIN });
 
   aboutToAppear(): void {
+    firstLaunch = false;
     libraryViewModel.init(getContext(this));
-    libraryViewModel.refresh();
+
     playerController.showToast = (message: string) => {
       this.getUIContext().getPromptAction().showToast({ message: message, duration: 2500 });
     };
-    SettingsStore.load(getContext(this)).then((settings) => {
-      appSettingsState.onlineEnabled = settings.onlineEnabled;
-    }).catch(() => {
-    });
+    this.initialize();
+  }
+
+  private async initialize(): Promise<void> {
+    const context = getContext(this);
+    let settings = new AppSettings();
+    try {
+      settings = await SettingsStore.load(context);
+      appSettingsState.apply(context, settings);
+    } catch {
+      playerController.showToast?.('设置加载失败，已使用默认设置');
+    }
+    try {
+      libraryViewModel.sortKey = settings.sortKey;
+      libraryViewModel.descending = settings.descending;
+      await libraryViewModel.refresh();
+      await playerController.restore(settings, libraryViewModel.songs);
+    } catch {
+      playerController.showToast?.('曲库加载失败，请稍后重试');
+    }
   }
 
   @Builder
@@ -96,6 +118,10 @@ struct Index {
 
         MiniPlayer({ pathStack: this.pathStack })
           .margin({ bottom: 72 })
+        if (this.intro) {
+          LaunchIntro({ finish: () => { this.intro = false; } })
+            .zIndex(10)
+        }
       }
       .width('100%')
       .height('100%')

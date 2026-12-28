@@ -57,7 +57,7 @@ export struct FoldersTab {
                 .width(48)
                 .height(48)
                 .borderRadius(10)
-                .backgroundColor('#E7F4EC')
+                .backgroundColor(Theme.TINT)
                 Column() {
                   Text(folder.name)
                     .fontSize(15)
@@ -93,6 +93,7 @@ export struct FoldersTab {
         .width('100%')
         .scrollBar(BarState.Off)
         .cachedCount(6)
+        .contentEndOffset(158)
         .edgeEffect(EdgeEffect.Spring)
         .divider({
           strokeWidth: 1,

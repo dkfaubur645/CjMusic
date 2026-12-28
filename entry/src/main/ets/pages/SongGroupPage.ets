@@ -1,6 +1,9 @@
+import { appSettingsState } from '../common/AppSettingsState';
+import { MiniPlayer } from '../components/MiniPlayer';
 import { Song } from '../model/Song';
 import { Theme } from '../common/Theme';
-import { LibraryRepository } from '../data/LibraryRepository';
+import { libraryViewModel } from '../viewmodel/LibraryViewModel';
+import { SortButton } from '../components/SortButton';
 import { NavArgs } from '../viewmodel/NavArgs';
 import { playerController } from '../player/PlayerController';
 import { SongItem } from '../components/SongItem';
@@ -16,7 +19,7 @@ export function songGroupBuilder() {
 @ComponentV2
 struct SongGroupPage {
   @Local pathStack: NavPathStack = new NavPathStack();
-  @Local songs: Song[] = [];
+  @Local playlistId: number = 0;
   @Local groupName: string = '';
   @Local loading: boolean = true;
 
@@ -27,50 +30,47 @@ struct SongGroupPage {
       return;
     }
     this.groupName = group.name;
-    const context = getContext(this);
-    let list: Song[] = [];
+    this.playlistId = group.type === 'playlist' ? Number(group.key) : 0;
     try {
-      if (group.type === 'album') {
-        list = await LibraryRepository.getSongsByAlbum(context, group.key);
-      } else if (group.type === 'artist') {
-        list = await LibraryRepository.getSongsByArtist(context, group.key);
-      } else {
-        list = await LibraryRepository.getSongsByFolder(context, group.key);
-      }
-    } catch (error) {
-      list = [];
+      await libraryViewModel.refreshGroup(group);
+    } finally {
+      this.loading = false;
     }
-    this.songs = list;
-    this.loading = false;
   }
 
   build() {
     NavDestination() {
       Column() {
-        if (this.songs.length > 0) {
+        if (!this.loading && libraryViewModel.groupSongs.length > 0) {
           Row() {
-            SymbolGlyph($r('sys.symbol.play_fill'))
-              .fontSize(20)
-              .fontColor([Theme.ACCENT])
-            Text('播放全部')
-              .fontSize(15)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(Theme.TEXT)
-              .margin({ left: 10 })
-            Text(`${this.songs.length} 首`)
-              .fontSize(12)
-              .fontColor(Theme.TEXT_SUB)
-              .margin({ left: 8 })
+            Row() {
+              SymbolGlyph($r('sys.symbol.play_fill'))
+                .fontSize(20)
+                .fontColor([Theme.ACCENT])
+              Text('播放全部')
+                .fontSize(15)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(Theme.TEXT)
+                .margin({ left: 10 })
+              Text(`${libraryViewModel.groupSongs.length} 首`)
+                .fontSize(12)
+                .fontColor(Theme.TEXT_SUB)
+                .margin({ left: 8 })
+            }
+            .layoutWeight(1)
+            .height(52)
+            .padding({ left: 16, right: 16 })
+            .alignItems(VerticalAlign.Center)
+            .onClick(() => {
+              const songs = libraryViewModel.groupSongs;
+              const first = appSettingsState.onlineEnabled ? 0 : songs.findIndex((song: Song) => song.onlineMid === '');
+              playerController.play(songs, Math.max(first, 0));
+            })
+            if (this.playlistId === 0) {
+              SortButton()
+            }
           }
-          .width('100%')
-          .height(52)
-          .padding({ left: 16, right: 16 })
-          .alignItems(VerticalAlign.Center)
-          .backgroundColor(Theme.CARD)
-          .margin({ top: 8 })
-          .onClick(() => {
-            playerController.play(this.songs, 0);
-          })
+          .padding({ right: 16 }).backgroundColor(Theme.CARD).margin({ top: 8 })
         }
 
         if (this.loading) {
@@ -83,7 +83,7 @@ struct SongGroupPage {
           .layoutWeight(1)
           .width('100%')
           .justifyContent(FlexAlign.Center)
-        } else if (this.songs.length === 0) {
+        } else if (libraryViewModel.groupSongs.length === 0) {
           Column() {
             SymbolGlyph($r('sys.symbol.music_note_list'))
               .fontSize(56)
@@ -98,16 +98,17 @@ struct SongGroupPage {
           .justifyContent(FlexAlign.Center)
         } else {
           List({ space: 0 }) {
-            ForEach(this.songs, (song: Song, index: number) => {
+            ForEach(libraryViewModel.groupSongs, (song: Song, index: number) => {
               ListItem() {
                 SongItem({
                   song: song,
+                  playlistId: this.playlistId,
                   onItemPlay: () => {
-                    playerController.play(this.songs, index);
+                    playerController.play(libraryViewModel.groupSongs, index);
                   }
                 })
               }
-            }, (song: Song) => `${song.id}_${song.mtime}_${song.size}`)
+            }, (song: Song, i: number) => `${i}_${song.id}_${song.mtime}_${song.size}_${song.title}`)
           }
           .layoutWeight(1)
           .width('100%')
@@ -116,10 +117,15 @@ struct SongGroupPage {
           .edgeEffect(EdgeEffect.Spring)
           .margin({ top: 4 })
         }
+        if (playerController.current !== null) {
+          MiniPlayer({ pathStack: this.pathStack })
+            .margin({ top: 6, bottom: 10 })
+        }
       }
       .width('100%')
       .height('100%')
     }
+    .onDisAppear(() => { libraryViewModel.refreshGroup(null); })
     .title(this.groupName)
     .backgroundColor(Theme.BG)
     .onReady((context: NavDestinationContext) => {

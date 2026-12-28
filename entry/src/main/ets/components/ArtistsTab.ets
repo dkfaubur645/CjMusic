@@ -64,7 +64,7 @@ export struct ArtistsTab {
                   .width(48)
                   .height(48)
                   .borderRadius(24)
-                  .backgroundColor('#E7F4EC')
+                  .backgroundColor(Theme.TINT)
                 Column() {
                   Text(artist.name === '' ? '未知歌手' : artist.name)
                     .fontSize(15)
@@ -100,6 +100,7 @@ export struct ArtistsTab {
         .width('100%')
         .scrollBar(BarState.Off)
         .cachedCount(6)
+        .contentEndOffset(158)
         .edgeEffect(EdgeEffect.Spring)
         .divider({
           strokeWidth: 1,

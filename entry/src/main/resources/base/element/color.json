@@ -1,8 +1,60 @@
 {
   "color": [
     {
-      "name": "start_window_background",
+      "name": "bg",
+      "value": "#F4F6F5"
+    },
+    {
+      "name": "card",
       "value": "#FFFFFF"
+    },
+    {
+      "name": "text",
+      "value": "#192320"
+    },
+    {
+      "name": "text_sub",
+      "value": "#687671"
+    },
+    {
+      "name": "accent",
+      "value": "#289453"
+    },
+    {
+      "name": "divider",
+      "value": "#E4EAE7"
+    },
+    {
+      "name": "cover_bg",
+      "value": "#E6ECE9"
+    },
+    {
+      "name": "input",
+      "value": "#E9EFEC"
+    },
+    {
+      "name": "tint",
+      "value": "#E1F4E7"
+    },
+    {
+      "name": "danger",
+      "value": "#C23C35"
+    },
+    {
+      "name": "start_window_background",
+      "value": "#F4F6F5"
+    },
+    {
+      "name": "player_bg",
+      "value": "#F2F7F4"
+    },
+    {
+      "name": "player_track",
+      "value": "#CEDFD5"
+    },
+    {
+      "name": "player_active",
+      "value": "#168442"
     }
   ]
 }

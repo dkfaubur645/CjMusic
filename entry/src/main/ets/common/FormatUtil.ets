@@ -1,6 +1,6 @@
 export class FormatUtil {
   static formatDuration(ms: number): string {
-    if (ms <= 0) {
+    if (ms < 0) {
       return '--:--';
     }
     const total = Math.floor(ms / 1000);

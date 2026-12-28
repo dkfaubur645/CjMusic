@@ -1,3 +1,4 @@
+import { PlaylistSection } from './PlaylistSection';
 import { Theme } from '../common/Theme';
 import { libraryViewModel } from '../viewmodel/LibraryViewModel';
 import { appSettingsState } from '../common/AppSettingsState';
@@ -24,7 +25,7 @@ export struct MineTab {
         Column() {
           Row() {
             Column() {
-              Text(`${libraryViewModel.songs.length}`)
+              Text(`${libraryViewModel.total}`)
                 .fontSize(22)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(Theme.TEXT)
@@ -72,7 +73,6 @@ export struct MineTab {
           .padding({ top: 18, bottom: 18 })
           .borderRadius(16)
           .backgroundColor(Theme.CARD)
-          .margin({ left: 16, right: 16 })
 
           if (libraryViewModel.scanning) {
             Column() {
@@ -101,7 +101,7 @@ export struct MineTab {
             .padding(16)
             .borderRadius(16)
             .backgroundColor(Theme.CARD)
-            .margin({ left: 16, right: 16, top: 12 })
+            .margin({ top: 12 })
             .alignItems(HorizontalAlign.Start)
           } else if (libraryViewModel.scanSummary !== '') {
             Text(`上次扫描：${libraryViewModel.scanSummary}`)
@@ -212,14 +212,17 @@ export struct MineTab {
           .width('100%')
           .borderRadius(16)
           .backgroundColor(Theme.CARD)
-          .margin({ left: 16, right: 16, top: 12 })
+          .margin({ top: 12 })
 
-          Text('纯净音乐 · 所有数据仅保存在本机')
+          PlaylistSection({ pathStack: this.pathStack })
+            .margin({ top: 12 })
+
+          Text('纯净音乐 · 曲库保存在本机')
             .fontSize(12)
             .fontColor(Theme.TEXT_SUB)
-            .margin({ top: 24, bottom: 24 })
+            .margin({ top: 24, bottom: 168 })
         }
-        .width('100%')
+        .width('100%').padding({ left: 16, right: 16 })
       }
       .layoutWeight(1)
       .width('100%')

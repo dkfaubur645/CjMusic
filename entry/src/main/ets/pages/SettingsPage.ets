@@ -1,3 +1,4 @@
+import { OnlineSource } from '../online/OnlineSource';
 import { Theme } from '../common/Theme';
 import { PlayMode, PlayModeHelper } from '../model/PlayModels';
 import { SettingsStore } from '../data/SettingsStore';
@@ -39,9 +40,27 @@ struct SettingsPage {
     }
   }
 
+  private selectTheme(theme: string): void {
+    appSettingsState.useTheme(getContext(this), theme);
+    SettingsStore.saveString(getContext(this), 'theme', theme);
+  }
+
+  @Builder
+  themeChoice(value: string, label: string) {
+    Text(label)
+      .fontSize(13)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(appSettingsState.theme === value ? Theme.ACCENT : Theme.TEXT_SUB)
+      .backgroundColor(appSettingsState.theme === value ? Theme.TINT : Color.Transparent)
+      .borderRadius(16)
+      .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+      .onClick(() => this.selectTheme(value))
+  }
+
   private adjustOffset(delta: number): void {
     const next = Math.max(-5000, Math.min(5000, this.lyricOffsetMs + delta));
     this.lyricOffsetMs = next;
+    appSettingsState.lyricOffsetMs = next;
     SettingsStore.saveNumber(getContext(this), 'lyricOffsetMs', next);
   }
 
@@ -51,6 +70,9 @@ struct SettingsPage {
 
   private setOnlineEnabled(enabled: boolean): void {
     this.onlineEnabled = enabled;
+    if (!enabled) {
+      playerController.disableOnline();
+    }
     appSettingsState.onlineEnabled = enabled;
     SettingsStore.saveBoolean(getContext(this), 'onlineEnabled', enabled);
     if (enabled && this.onlineApiUrl.trim() === '') {
@@ -64,6 +86,7 @@ struct SettingsPage {
   }
 
   private onApiUrlChanged(value: string): void {
+    OnlineSource.clearCache();
     this.onlineApiUrl = value;
     if (this.apiUrlTimer >= 0) {
       clearTimeout(this.apiUrlTimer);
@@ -75,6 +98,7 @@ struct SettingsPage {
   }
 
   private onApiKeyChanged(value: string): void {
+    OnlineSource.clearCache();
     this.onlineApiKey = value;
     if (this.apiKeyTimer >= 0) {
       clearTimeout(this.apiKeyTimer);
@@ -85,6 +109,17 @@ struct SettingsPage {
     }, 500);
   }
 
+  aboutToDisappear(): void {
+    if (this.apiUrlTimer >= 0) {
+      clearTimeout(this.apiUrlTimer);
+      SettingsStore.saveString(getContext(this), 'onlineApiUrl', this.onlineApiUrl);
+    }
+    if (this.apiKeyTimer >= 0) {
+      clearTimeout(this.apiKeyTimer);
+      SettingsStore.saveString(getContext(this), 'onlineApiKey', this.onlineApiKey);
+    }
+  }
+
   build() {
     NavDestination() {
       Scroll() {
@@ -93,7 +128,7 @@ struct SettingsPage {
             .fontSize(13)
             .fontColor(Theme.TEXT_SUB)
             .width('100%')
-            .margin({ left: 20, top: 16, bottom: 8 })
+            .margin({ left: 8, top: 16, bottom: 8 })
 
           Row() {
             Text('播放模式')
@@ -114,17 +149,32 @@ struct SettingsPage {
           .alignItems(VerticalAlign.Center)
           .borderRadius(16)
           .backgroundColor(Theme.CARD)
-          .margin({ left: 16, right: 16 })
           .onClick(() => {
             playerController.cycleMode();
             this.playMode = playerController.mode;
           })
 
+          Row() {
+            Text('外观')
+              .fontSize(15)
+              .fontColor(Theme.TEXT)
+            Blank()
+            this.themeChoice('system', '跟随系统')
+            this.themeChoice('light', '浅色')
+            this.themeChoice('dark', '深色')
+          }
+          .width('100%')
+          .height(56)
+          .padding({ left: 16, right: 12 })
+          .borderRadius(16)
+          .backgroundColor(Theme.CARD)
+          .margin({ top: 10 })
+
           Text('歌词')
             .fontSize(13)
             .fontColor(Theme.TEXT_SUB)
             .width('100%')
-            .margin({ left: 20, top: 24, bottom: 8 })
+            .margin({ left: 8, top: 24, bottom: 8 })
 
           Column() {
             Row() {
@@ -136,6 +186,7 @@ struct SettingsPage {
                 .selectedColor(Theme.ACCENT)
                 .onChange((isOn: boolean) => {
                   this.lyricEnabled = isOn;
+                  appSettingsState.lyricEnabled = isOn;
                   SettingsStore.saveBoolean(getContext(this), 'lyricEnabled', isOn);
                 })
             }
@@ -147,7 +198,6 @@ struct SettingsPage {
             Divider()
               .color(Theme.DIVIDER)
               .margin({ left: 16, right: 16 })
-
             Row() {
               Text('歌词时间偏移')
                 .fontSize(15)
@@ -161,7 +211,7 @@ struct SettingsPage {
               .width(32)
               .height(32)
               .borderRadius(16)
-              .backgroundColor('#F0F1F4')
+              .backgroundColor(Theme.INPUT)
               .onClick(() => {
                 this.adjustOffset(-100);
               })
@@ -178,7 +228,7 @@ struct SettingsPage {
               .width(32)
               .height(32)
               .borderRadius(16)
-              .backgroundColor('#F0F1F4')
+              .backgroundColor(Theme.INPUT)
               .onClick(() => {
                 this.adjustOffset(100);
               })
@@ -191,13 +241,12 @@ struct SettingsPage {
           .width('100%')
           .borderRadius(16)
           .backgroundColor(Theme.CARD)
-          .margin({ left: 16, right: 16 })
 
           Text('在线音源（可选）')
             .fontSize(13)
             .fontColor(Theme.TEXT_SUB)
             .width('100%')
-            .margin({ left: 20, top: 24, bottom: 8 })
+            .margin({ left: 8, top: 24, bottom: 8 })
 
           Column() {
             Row() {
@@ -219,7 +268,6 @@ struct SettingsPage {
             Divider()
               .color(Theme.DIVIDER)
               .margin({ left: 16, right: 16 })
-
             Row() {
               Text('音质')
                 .fontSize(15)
@@ -232,7 +280,7 @@ struct SettingsPage {
                 .borderRadius(14)
                 .padding({ left: 14, right: 14 })
                 .textAlign(TextAlign.Center)
-                .backgroundColor(this.onlineQuality === '128k' ? Theme.ACCENT : '#F0F1F4')
+                .backgroundColor(this.onlineQuality === '128k' ? Theme.ACCENT : Theme.INPUT)
                 .onClick(() => {
                   this.setQuality('128k');
                 })
@@ -244,7 +292,7 @@ struct SettingsPage {
                 .padding({ left: 14, right: 14 })
                 .textAlign(TextAlign.Center)
                 .margin({ left: 8 })
-                .backgroundColor(this.onlineQuality === '320k' ? Theme.ACCENT : '#F0F1F4')
+                .backgroundColor(this.onlineQuality === '320k' ? Theme.ACCENT : Theme.INPUT)
                 .onClick(() => {
                   this.setQuality('320k');
                 })
@@ -257,18 +305,17 @@ struct SettingsPage {
             Divider()
               .color(Theme.DIVIDER)
               .margin({ left: 16, right: 16 })
-
             Column() {
               Text('API 地址')
                 .fontSize(13)
                 .fontColor(Theme.TEXT_SUB)
                 .width('100%')
-                TextInput({ text: this.onlineApiUrl, placeholder: '请填写您自有的音源 API 地址' })
+              TextInput({ text: this.onlineApiUrl, placeholder: '请填写您自有的音源 API 地址' })
                 .fontSize(13)
                 .fontColor(Theme.TEXT)
                 .placeholderColor(Theme.TEXT_SUB)
                 .placeholderFont({ size: 13 })
-                .backgroundColor('#F0F1F4')
+                .backgroundColor(Theme.INPUT)
                 .height(36)
                 .borderRadius(10)
                 .padding({ left: 10, right: 10 })
@@ -285,18 +332,18 @@ struct SettingsPage {
             Divider()
               .color(Theme.DIVIDER)
               .margin({ left: 16, right: 16 })
-
             Column() {
               Text('访问密钥')
                 .fontSize(13)
                 .fontColor(Theme.TEXT_SUB)
                 .width('100%')
-                TextInput({ text: this.onlineApiKey, placeholder: '请输入访问密钥（没有可留空）' })
+              TextInput({ text: this.onlineApiKey, placeholder: '请输入访问密钥（没有可留空）' })
+                .type(InputType.Password)
                 .fontSize(13)
                 .fontColor(Theme.TEXT)
                 .placeholderColor(Theme.TEXT_SUB)
                 .placeholderFont({ size: 13 })
-                .backgroundColor('#F0F1F4')
+                .backgroundColor(Theme.INPUT)
                 .height(36)
                 .borderRadius(10)
                 .padding({ left: 10, right: 10 })
@@ -313,19 +360,18 @@ struct SettingsPage {
           .width('100%')
           .borderRadius(16)
           .backgroundColor(Theme.CARD)
-          .margin({ left: 16, right: 16 })
 
           Text('本应用不提供、不内置任何音源或内容服务。在线音源需您自行填写自有第三方服务的 API 地址方可使用，默认关闭；关闭时应用完全离线。请遵守版权法律法规。')
             .fontSize(11)
             .fontColor(Theme.TEXT_SUB)
             .width('100%')
-            .margin({ left: 20, right: 20, top: 8 })
+            .margin({ top: 8 })
 
           Text('关于')
             .fontSize(13)
             .fontColor(Theme.TEXT_SUB)
             .width('100%')
-            .margin({ left: 20, top: 24, bottom: 8 })
+            .margin({ left: 8, top: 24, bottom: 8 })
 
           Column() {
             Row() {
@@ -345,13 +391,12 @@ struct SettingsPage {
             Divider()
               .color(Theme.DIVIDER)
               .margin({ left: 16, right: 16 })
-
             Row() {
               Text('纯净承诺')
                 .fontSize(15)
                 .fontColor(Theme.TEXT)
               Blank()
-              Text('无广告 · 无联网 · 数据仅存本机')
+              Text('无广告 · 默认离线 · 本机存储')
                 .fontSize(12)
                 .fontColor(Theme.TEXT_SUB)
             }
@@ -363,9 +408,8 @@ struct SettingsPage {
           .width('100%')
           .borderRadius(16)
           .backgroundColor(Theme.CARD)
-          .margin({ left: 16, right: 16 })
         }
-        .width('100%')
+        .width('100%').padding({ left: 16, right: 16, bottom: 32 })
       }
       .width('100%')
       .height('100%')

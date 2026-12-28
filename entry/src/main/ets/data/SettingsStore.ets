@@ -26,10 +26,16 @@ export class SettingsStore {
     if (typeof volume === 'number') {
       settings.volume = volume;
     }
-    const theme = await p.get('theme', 'light');
+    const theme = await p.get('theme', 'system');
     if (typeof theme === 'string') {
       settings.theme = theme;
     }
+    const sortKey = await p.get('sortKey', 'title');
+    const descending = await p.get('descending', false);
+    if (typeof sortKey === 'string') {
+      settings.sortKey = sortKey;
+    }
+    settings.descending = descending === true;
     const lyricEnabled = await p.get('lyricEnabled', true);
     if (typeof lyricEnabled === 'boolean') {
       settings.lyricEnabled = lyricEnabled;
@@ -55,6 +61,12 @@ export class SettingsStore {
       settings.onlineApiKey = onlineApiKey;
     }
     return settings;
+  }
+
+  static async readString(context: common.Context, key: string): Promise<string> {
+    const p = await SettingsStore.get(context);
+    const value = await p.get(key, '');
+    return typeof value === 'string' ? value : '';
   }
 
   static async saveNumber(context: common.Context, key: string, value: number): Promise<void> {

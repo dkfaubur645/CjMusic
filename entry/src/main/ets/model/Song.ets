@@ -4,6 +4,8 @@ export class Song {
   folderUri: string = '';
   fileName: string = '';
   title: string = '';
+  originalTitle: string = '';
+  onlineMid: string = '';
   artist: string = '';
   album: string = '';
   durationMs: number = -1;
@@ -32,4 +34,11 @@ export class FolderInfo {
   uri: string = '';
   name: string = '';
   songCount: number = 0;
+}
+
+export class PlaylistInfo {
+  id: number = 0;
+  name: string = '';
+  songCount: number = 0;
+  cover: string = '';
 }

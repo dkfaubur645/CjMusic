@@ -1,8 +1,7 @@
+import { MiniPlayer } from '../components/MiniPlayer';
 import { Theme } from '../common/Theme';
-import { FormatUtil } from '../common/FormatUtil';
-import { SettingsStore } from '../data/SettingsStore';
+import { SongItem } from '../components/SongItem';
 import { playerController } from '../player/PlayerController';
-import { AppSettings } from '../model/AppSettings';
 import { Song } from '../model/Song';
 import { OnlineSong, OnlineSource } from '../online/OnlineSource';
 
@@ -18,10 +17,10 @@ export function onlineSearchBuilder() {
 struct OnlineSearchPage {
   @Local pathStack: NavPathStack = new NavPathStack();
   @Local keyword: string = '';
-  @Local songs: OnlineSong[] = [];
+  @Local songs: Song[] = [];
   @Local searching: boolean = false;
   @Local searched: boolean = false;
-  @Local resolvingMid: string = '';
+  private sequence: number = 0;
   private searchTimer: number = -1;
 
   private toast(message: string): void {
@@ -30,6 +29,7 @@ struct OnlineSearchPage {
 
   private onKeywordChanged(value: string): void {
     this.keyword = value;
+    this.sequence++;
     if (this.searchTimer >= 0) {
       clearTimeout(this.searchTimer);
     }
@@ -43,14 +43,16 @@ struct OnlineSearchPage {
     const kw = this.keyword.trim();
     if (kw === '') {
       this.songs = [];
+      this.searching = false;
       this.searched = false;
       return;
     }
-    if (this.searching) {
-      return;
-    }
+    const seq = this.sequence;
     this.searching = true;
     const result = await OnlineSource.search(kw);
+    if (seq !== this.sequence) {
+      return;
+    }
     this.searching = false;
     this.searched = true;
     if (result.error !== '') {
@@ -58,48 +60,31 @@ struct OnlineSearchPage {
       this.toast(result.error);
       return;
     }
-    this.songs = result.songs;
+    const seen = new Set<string>();
+    const songs: Song[] = [];
+    for (const item of result.songs) {
+      if (!seen.has(item.songMid)) {
+        seen.add(item.songMid);
+        songs.push(this.toSong(item));
+      }
+    }
+    this.songs = songs;
   }
 
-  private async playSong(item: OnlineSong): Promise<void> {
-    if (this.resolvingMid !== '') {
-      return;
-    }
-    this.resolvingMid = item.songMid;
-    let settings: AppSettings;
-    try {
-      settings = await SettingsStore.load(getContext(this));
-    } catch (error) {
-      this.resolvingMid = '';
-      this.toast('读取设置失败，请重试');
-      return;
-    }
-    if (settings.onlineApiUrl.trim() === '') {
-      this.resolvingMid = '';
-      this.toast('未配置音源地址：请先在 设置 中填写您自有的 API 地址');
-      return;
-    }
-    const result = await OnlineSource.resolvePlayUrl(settings.onlineApiUrl, settings.onlineApiKey,
-      item.songMid, settings.onlineQuality);
-    this.resolvingMid = '';
-    if (result.error !== '') {
-      this.toast(result.error);
-      return;
-    }
+  aboutToDisappear(): void {
+    this.sequence++;
+    clearTimeout(this.searchTimer);
+  }
+
+  private toSong(item: OnlineSong): Song {
     const song = new Song();
-    song.id = -new Date().getTime();
-    song.uri = result.url;
+    song.onlineMid = item.songMid;
     song.title = item.title;
     song.artist = item.artist;
     song.album = item.album;
     song.durationMs = item.durationMs;
     song.artworkUrl = item.artworkUrl;
-    playerController.play([song], 0);
-  }
-
-  private subtitle(item: OnlineSong): string {
-    const artist = item.artist === '' ? '未知歌手' : item.artist;
-    return `${artist} · ${item.album === '' ? '未知专辑' : item.album} · ${FormatUtil.formatDuration(item.durationMs)}`;
+    return song;
   }
 
   build() {
@@ -111,8 +96,8 @@ struct OnlineSearchPage {
           .fontColor(Theme.TEXT)
           .placeholderColor(Theme.TEXT_SUB)
           .placeholderFont({ size: 14 })
-          .backgroundColor('#EBEDF2')
-          .margin({ left: 16, right: 16, top: 4 })
+          .backgroundColor(Theme.INPUT)
+          .width('calc(100% - 32vp)').margin({ top: 4 })
           .onChange((value: string) => {
             this.onKeywordChanged(value);
           })
@@ -142,65 +127,13 @@ struct OnlineSearchPage {
           .justifyContent(FlexAlign.Center)
         } else {
           List({ space: 0 }) {
-            ForEach(this.songs, (item: OnlineSong, index: number) => {
+            ForEach(this.songs, (item: Song, index: number) => {
               ListItem() {
-                Row() {
-                  if (item.artworkUrl !== '') {
-                    Image(item.artworkUrl)
-                      .width(48)
-                      .height(48)
-                      .borderRadius(8)
-                      .objectFit(ImageFit.Cover)
-                      .backgroundColor(Theme.COVER_BG)
-                      .alt($r('sys.symbol.music'))
-                  } else {
-                    Stack() {
-                      SymbolGlyph($r('sys.symbol.music'))
-                        .fontSize(22)
-                        .fontColor([Theme.TEXT_SUB])
-                    }
-                    .width(48)
-                    .height(48)
-                    .borderRadius(8)
-                    .backgroundColor(Theme.COVER_BG)
-                  }
-                  Column() {
-                    Text(item.title)
-                      .fontSize(15)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor(Theme.TEXT)
-                      .maxLines(1)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      .width('100%')
-                    Text(this.subtitle(item))
-                      .fontSize(12)
-                      .fontColor(Theme.TEXT_SUB)
-                      .maxLines(1)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      .width('100%')
-                      .margin({ top: 3 })
-                  }
-                  .layoutWeight(1)
-                  .alignItems(HorizontalAlign.Start)
-                  .margin({ left: 12 })
-
-                  if (this.resolvingMid === item.songMid) {
-                    LoadingProgress()
-                      .width(20)
-                      .height(20)
-                      .color(Theme.ACCENT)
-                      .margin({ left: 8 })
-                  }
-                }
-                .width('100%')
-                .height(64)
-                .padding({ left: 16, right: 16 })
-                .alignItems(VerticalAlign.Center)
-                .onClick(() => {
-                  this.playSong(item);
-                })
+                SongItem({ song: item, onItemPlay: () => {
+                  playerController.play(this.songs, index);
+                } })
               }
-            }, (item: OnlineSong, index: number) => `${item.songMid}_${index}`)
+            }, (item: Song, i: number) => `${i}_${item.onlineMid}`)
           }
           .layoutWeight(1)
           .width('100%')
@@ -208,6 +141,10 @@ struct OnlineSearchPage {
           .cachedCount(6)
           .edgeEffect(EdgeEffect.Spring)
           .margin({ top: 4 })
+        }
+        if (playerController.current !== null) {
+          MiniPlayer({ pathStack: this.pathStack })
+            .margin({ top: 6, bottom: 10 })
         }
       }
       .width('100%')

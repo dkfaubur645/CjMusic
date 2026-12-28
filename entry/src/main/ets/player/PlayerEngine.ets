@@ -18,18 +18,27 @@ export class PlayerEngine {
   private avPlayer: media.AVPlayer | null = null;
   private fd: number = -1;
   private callbacks: EngineCallbacks;
+  private generation: number = 0;
+  private volume: number = 1;
   private pendingPlay: boolean = true;
+  private resumeMs: number = 0;
   private isHttp: boolean = false;
 
   constructor(callbacks: EngineCallbacks) {
     this.callbacks = callbacks;
   }
 
-  async load(uri: string, autoplay: boolean): Promise<void> {
+  async load(uri: string, autoplay: boolean, resumeMs: number): Promise<void> {
+    const generation = ++this.generation;
     this.pendingPlay = autoplay;
+    this.resumeMs = resumeMs;
     this.isHttp = uri.startsWith('http://') || uri.startsWith('https://');
     await this.releaseInternal();
     const player = await media.createAVPlayer();
+    if (generation !== this.generation) {
+      await player.release();
+      return;
+    }
     this.avPlayer = player;
     this.wireEvents(player);
     if (uri.startsWith('http://') || uri.startsWith('https://')) {
@@ -47,14 +56,21 @@ export class PlayerEngine {
 
   private wireEvents(player: media.AVPlayer): void {
     player.on('stateChange', (state: string) => {
-      this.handleState(state);
+      if (this.avPlayer === player) {
+        this.handleState(state);
+      }
     });
     player.on('error', (error: BusinessError) => {
+      if (this.avPlayer !== player) {
+        return;
+      }
       AppLog.error(`engine error, code ${error.code}`);
       this.callbacks.onError(this.failMessage());
     });
     player.on('timeUpdate', (time: number) => {
-      this.callbacks.onTimeUpdate(time);
+      if (this.avPlayer === player) {
+        this.callbacks.onTimeUpdate(time);
+      }
     });
   }
 
@@ -65,15 +81,21 @@ export class PlayerEngine {
     }
     if (state === 'initialized') {
       player.prepare().catch((error: BusinessError) => {
+        if (this.avPlayer !== player) {
+          return;
+        }
         AppLog.error(`prepare failed, code ${error.code}`);
         this.callbacks.onError(this.failMessage());
       });
     } else if (state === 'prepared') {
+      this.setVolume(this.volume);
+      if (this.resumeMs > 0 && (player.duration <= 0 || this.resumeMs < player.duration)) {
+        this.seek(this.resumeMs);
+      }
+      this.resumeMs = 0;
       this.callbacks.onPrepared(player.duration);
       if (this.pendingPlay) {
-        player.play().catch((error: BusinessError) => {
-          AppLog.warn(`play failed, code ${error.code}`);
-        });
+        this.play();
       }
     } else if (state === 'playing') {
       this.callbacks.onPlayingChanged(true);
@@ -86,15 +108,20 @@ export class PlayerEngine {
   }
 
   play(): void {
+    this.pendingPlay = true;
     const player = this.avPlayer;
     if (player !== null) {
       player.play().catch((error: BusinessError) => {
+        if (this.avPlayer === player) {
+          this.callbacks.onError(this.failMessage());
+        }
         AppLog.warn(`play failed, code ${error.code}`);
       });
     }
   }
 
   pause(): void {
+    this.pendingPlay = false;
     const player = this.avPlayer;
     if (player !== null) {
       player.pause().catch((error: BusinessError) => {
@@ -115,6 +142,7 @@ export class PlayerEngine {
   }
 
   setVolume(volume: number): void {
+    this.volume = volume;
     const player = this.avPlayer;
     if (player !== null) {
       try {
@@ -127,6 +155,8 @@ export class PlayerEngine {
 
   private async releaseInternal(): Promise<void> {
     const old = this.avPlayer;
+    const oldFd = this.fd;
+    this.fd = -1;
     this.avPlayer = null;
     if (old !== null) {
       try {
@@ -136,17 +166,17 @@ export class PlayerEngine {
         AppLog.warn(`player release failed, code ${err.code}`);
       }
     }
-    if (this.fd >= 0) {
+    if (oldFd >= 0) {
       try {
-        fs.closeSync(this.fd);
+        fs.closeSync(oldFd);
       } catch (error) {
         AppLog.warn('close fd failed');
       }
-      this.fd = -1;
     }
   }
 
   async release(): Promise<void> {
+    this.generation++;
     await this.releaseInternal();
   }
 }

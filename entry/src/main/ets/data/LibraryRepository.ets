@@ -10,13 +10,15 @@ export class SongFileMeta {
 }
 
 export class LibraryRepository {
-  private static songFromRow(rs: relationalStore.ResultSet): Song {
+  static songFromRow(rs: relationalStore.ResultSet): Song {
     const song = new Song();
     song.id = rs.getLong(rs.getColumnIndex('id'));
     song.uri = rs.getString(rs.getColumnIndex('uri'));
     song.folderUri = rs.getString(rs.getColumnIndex('folder_uri'));
     song.fileName = rs.getString(rs.getColumnIndex('file_name'));
-    song.title = rs.getString(rs.getColumnIndex('title'));
+    song.originalTitle = rs.getString(rs.getColumnIndex('title'));
+    const custom = rs.getString(rs.getColumnIndex('custom_title'));
+    song.title = custom === '' ? song.originalTitle : custom;
     song.artist = rs.getString(rs.getColumnIndex('artist'));
     song.album = rs.getString(rs.getColumnIndex('album'));
     song.durationMs = rs.getLong(rs.getColumnIndex('duration_ms'));
@@ -75,8 +77,18 @@ export class LibraryRepository {
     }
     const like = `%${kw}%`;
     return LibraryRepository.querySongs(context,
-      'SELECT * FROM songs WHERE title LIKE ? OR artist LIKE ? OR album LIKE ? OR file_name LIKE ? ORDER BY title COLLATE NOCASE',
+      'SELECT * FROM songs WHERE COALESCE(NULLIF(custom_title,\'\'),title) LIKE ? OR artist LIKE ? OR album LIKE ? OR file_name LIKE ? ORDER BY title COLLATE NOCASE',
       [like, like, like, like]);
+  }
+
+  static async renameSong(context: common.Context, id: number, name: string): Promise<void> {
+    const store = await Database.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('songs');
+    predicates.equalTo('id', id);
+    const changed = await store.update({ 'custom_title': name.trim() }, predicates);
+    if (changed === 0) {
+      throw new Error('歌曲已移除');
+    }
   }
 
   static async getSongsByAlbum(context: common.Context, album: string): Promise<Song[]> {

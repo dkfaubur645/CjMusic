@@ -1,3 +1,4 @@
+import { SortButton } from './SortButton';
 import { Song } from '../model/Song';
 import { Theme } from '../common/Theme';
 import { libraryViewModel } from '../viewmodel/LibraryViewModel';
@@ -30,10 +31,12 @@ export struct SongsTab {
           .fontSize(26)
           .fontWeight(FontWeight.Bold)
           .fontColor(Theme.TEXT)
-        Blank()
         Text(`${libraryViewModel.songs.length} 首`)
           .fontSize(13)
           .fontColor(Theme.TEXT_SUB)
+          .margin({ left: 10 })
+        Blank()
+        SortButton()
       }
       .width('100%')
       .padding({ left: 20, right: 20, top: 14, bottom: 10 })
@@ -55,12 +58,11 @@ export struct SongsTab {
             this.onSearchChanged(value);
           })
       }
-      .width('100%')
+      .width('calc(100% - 32vp)')
       .height(38)
       .borderRadius(19)
-      .backgroundColor('#EBEDF2')
+      .backgroundColor(Theme.INPUT)
       .padding({ left: 12, right: 12 })
-      .margin({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
 
       if (libraryViewModel.scanning) {
@@ -136,12 +138,13 @@ export struct SongsTab {
                 }
               })
             }
-          }, (song: Song) => `${song.id}_${song.mtime}_${song.size}`)
+          }, (song: Song, i: number) => `${i}_${song.id}_${song.mtime}_${song.size}_${song.title}`)
         }
         .layoutWeight(1)
         .width('100%')
         .scrollBar(BarState.Off)
         .cachedCount(6)
+        .contentEndOffset(playerController.current === null ? 84 : 158)
         .edgeEffect(EdgeEffect.Spring)
         .margin({ top: 4 })
       }
